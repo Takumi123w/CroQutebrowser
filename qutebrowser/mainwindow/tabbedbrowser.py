@@ -23,7 +23,7 @@ from qutebrowser.keyinput import modeman
 from qutebrowser.mainwindow import tabwidget, mainwindow
 from qutebrowser.browser import signalfilter, browsertab, history
 from qutebrowser.utils import (log, usertypes, utils, qtutils,
-                               urlutils, message, jinja, version)
+                               urlutils, message, jinja, version, objreg)
 from qutebrowser.misc import quitter, objects
 
 
@@ -203,7 +203,7 @@ class TabbedBrowser(QWidget):
         if private:
             assert not qtutils.is_single_process()
         super().__init__(parent)
-        self.widget = tabwidget.TabWidget(win_id, parent=self)
+        self.widget = tabwidget.TabWidget(win_id, parent=self, private=private)
         self._win_id = win_id
         self._tab_insert_idx_left = 0
         self._tab_insert_idx_right = -1
@@ -213,6 +213,12 @@ class TabbedBrowser(QWidget):
             self.tabopen)  # type: ignore[arg-type,unused-ignore]
         self.widget.currentChanged.connect(self._on_current_changed)
         self.cur_fullscreen_requested.connect(self.widget.tab_bar().maybe_hide)
+        self.cur_fullscreen_requested.connect(
+            lambda _fs: QTimer.singleShot(0, self.widget.update_chrome_geometry))
+        self.cur_url_changed.connect(self.widget.toolbar.set_url)
+        self.cur_load_started.connect(self.widget.toolbar.on_load_started)
+        self.cur_load_finished.connect(self.widget.toolbar.on_load_finished)
+        self.current_tab_changed.connect(self.widget.toolbar.on_current_tab_changed)
 
         self.widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
@@ -494,6 +500,10 @@ class TabbedBrowser(QWidget):
             self._now_focused = None
 
         tab.pending_removal = True
+        try:
+            objreg.get('memory-saver').cleanup_tab(tab.tab_id)
+        except KeyError:
+            pass
 
         if tab.url().isEmpty():
             # There are some good reasons why a URL could be empty
@@ -574,6 +584,10 @@ class TabbedBrowser(QWidget):
             newtab: True to open URL in a new tab, False otherwise.
         """
         qtutils.ensure_valid(url)
+        if url.isLocalFile() and url.toLocalFile().lower().endswith('.crx'):
+            from qutebrowser.extensions import webengine_ext
+            webengine_ext.open_crx_and_show(url.toLocalFile())
+            return
         if newtab or self.widget.currentWidget() is None:
             self.tabopen(url, background=False)
         else:
@@ -924,6 +938,14 @@ class TabbedBrowser(QWidget):
         log.modes.debug("Mode after tab change: {} (mode_on_change = {})"
                         .format(current_mode.name, mode_on_change))
         self._now_focused = tab
+        try:
+            from qutebrowser.utils import objreg
+            saver = objreg.get('memory-saver')
+            if saver.is_discarded(tab):
+                saver.restore_tab(tab)
+            saver.record_activity(tab)
+        except KeyError:
+            pass
         self.current_tab_changed.emit(tab)
         self.cur_search_match_changed.emit(tab.search.match)
         QTimer.singleShot(0, self._update_window_title)

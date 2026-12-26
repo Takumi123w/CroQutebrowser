@@ -418,6 +418,12 @@ def _init_profile(profile: QWebEngineProfile) -> None:
 
     _global_settings.init_settings()
     _maybe_disable_hangouts_extension(profile)
+    try:
+        from qutebrowser.extensions import webengine_ext
+        webengine_ext.get_controller().attach_profile(
+            profile, is_private=profile.isOffTheRecord())
+    except Exception as err:
+        log.extensions.warning(f"Failed to attach extension controller: {err}")
 
 
 def _maybe_disable_hangouts_extension(profile: QWebEngineProfile) -> None:

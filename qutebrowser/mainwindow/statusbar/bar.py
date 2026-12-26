@@ -99,6 +99,7 @@ def _generate_stylesheet():
 
         QWidget#StatusBar {
             background-color: {{ conf.colors.statusbar.normal.bg }};
+            border-top: 1px solid #E1E3E1;
         }
     """
     for flag, option in flags:

@@ -14,7 +14,8 @@ from collections.abc import MutableSequence
 
 from qutebrowser.qt.core import (pyqtSlot, pyqtSignal, Qt, QTimer, QDir, QModelIndex,
                           QItemSelectionModel, QObject, QEventLoop, QUrl)
-from qutebrowser.qt.widgets import (QWidget, QGridLayout, QVBoxLayout, QLineEdit,
+from qutebrowser.qt.widgets import (
+    QHBoxLayout, QPushButton,QWidget, QGridLayout, QVBoxLayout, QLineEdit,
                              QLabel, QTreeView, QSizePolicy,
                              QSpacerItem, QFileIconProvider)
 from qutebrowser.qt.gui import (QFileSystemModel, QIcon)
@@ -547,45 +548,38 @@ class _BasePrompt(QWidget):
         self._key_grid = QGridLayout()
         self._key_grid.setVerticalSpacing(0)
 
-        all_bindings = config.key_instance.get_reverse_bindings_for(
-            self.KEY_MODE.name)
-        labels = []
+        button_row = QHBoxLayout()
+        button_row.setSpacing(8)
 
-        has_bindings = False
         for cmd, text in self._allowed_commands():
-            bindings = all_bindings.get(cmd, [])
-            if bindings:
-                has_bindings = True
-                binding = None
-                preferred = ['<enter>', '<escape>']
-                for pref in preferred:
-                    if pref in bindings:
-                        binding = pref
-                if binding is None:
-                    binding = bindings[0]
-                key_label = QLabel('<b>{}</b>'.format(html.escape(binding)))
+            btn = QPushButton(text, self)
+            btn.setStyleSheet('QPushButton { border-radius: 10px; padding: 6px 14px; }')
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            cmd_lower = cmd.lower()
+            if 'accept' in cmd_lower or 'yes' in cmd_lower:
+                btn.clicked.connect(lambda _=False: self._finish_from_button(accept=True))
+            elif 'cancel' in cmd_lower or 'no' in cmd_lower or 'mode-leave' in cmd_lower:
+                btn.clicked.connect(lambda _=False: self._finish_from_button(accept=False))
             else:
-                key_label = QLabel(f'<b>unbound</b> (<tt>{html.escape(cmd)}</tt>)')
+                btn.clicked.connect(lambda _=False, c=cmd: self._finish_from_button(accept=True, value=c))
+            button_row.addWidget(btn)
 
-            text_label = QLabel(text)
-            labels.append((key_label, text_label))
+        button_row.addStretch(1)
+        self._vbox.addLayout(button_row)
 
-        for i, (key_label, text_label) in enumerate(labels):
-            self._key_grid.addWidget(key_label, i, 0)
-            self._key_grid.addWidget(text_label, i, 1)
-
-        spacer = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding)
-        self._key_grid.addItem(spacer, 0, 2)
-
-        self._vbox.addLayout(self._key_grid)
-
-        if not has_bindings:
-            label = QLabel(
-                "<b>Note:</b> You seem to have unbound all keys for this prompt "
-                f"(<tt>{self.KEY_MODE.name}</tt> key mode)."
-                "<br/>Run <tt>qutebrowser :CMD</tt> with a command from above to "
-                "close this prompt, then fix this in your config.")
-            self._vbox.addWidget(label)
+    def _finish_from_button(self, *, accept: bool, value=None) -> None:
+        if not accept:
+            self.question.cancel()
+            message.global_bridge.mode_left.emit(self.KEY_MODE)
+            return
+        try:
+            done = self.accept(value)
+        except Error as e:
+            message.error(str(e))
+            return
+        if done:
+            message.global_bridge.prompt_done.emit(self.KEY_MODE)
+            self.question.done()
 
     def _check_save_support(self, save):
         if save:

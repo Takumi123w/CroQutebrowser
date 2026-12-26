@@ -32,13 +32,30 @@ class DownloadView(QListView):
 
     STYLESHEET = """
         QListView {
-            background-color: {{ conf.colors.downloads.bar.bg }};
+            background-color: #202124;
+            color: #E8EAED;
             font: {{ conf.fonts.downloads }};
             border: 0;
+            border-top: 1px solid #3C4043;
+            padding: 4px 8px;
         }
 
         QListView::item {
-            padding-right: 2px;
+            background-color: #292A2D;
+            border: 1px solid #3C4043;
+            border-radius: 10px;
+            padding: 6px 12px;
+            margin-right: 6px;
+        }
+
+        QListView::item:hover {
+            background-color: #323438;
+            border-color: #8AB4F8;
+        }
+
+        QListView::item:selected {
+            background-color: #3C4043;
+            border-color: #8AB4F8;
         }
     """
 

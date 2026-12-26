@@ -2165,7 +2165,7 @@ spellcheck.languages:
 ## statusbar
 
 statusbar.show:
-  default: always
+  default: in-mode
   type:
     name: String
     valid_values:
@@ -2177,10 +2177,10 @@ statusbar.show:
 statusbar.padding:
   type: Padding
   default:
-    top: 1
-    bottom: 1
-    left: 0
-    right: 0
+    top: 4
+    bottom: 4
+    left: 10
+    right: 10
   desc: Padding (in pixels) for the statusbar.
 
 statusbar.position:
@@ -2313,10 +2313,10 @@ tabs.new_position.stacking:
 
 tabs.padding:
   default:
-    top: 0
-    bottom: 0
-    left: 5
-    right: 5
+    top: 6
+    bottom: 6
+    left: 12
+    right: 10
   type: Padding
   desc: Padding (in pixels) around text for tabs.
 
@@ -2376,7 +2376,7 @@ tabs.title.elide:
   desc: Position of ellipsis in truncated title of tabs.
 
 tabs.title.format:
-  default: '{audio}{index}: {current_title}'
+  default: '{audio}{current_title}'
   type:
     name: FormatString
     fields:
@@ -2453,7 +2453,7 @@ tabs.width:
     it's vertical."
 
 tabs.min_width:
-  default: -1
+  default: 110
   type:
     name: Int
     minval: -1
@@ -2468,7 +2468,7 @@ tabs.min_width:
     False.
 
 tabs.max_width:
-  default: -1
+  default: 230
   type:
     name: Int
     minval: -1
@@ -2488,7 +2488,7 @@ tabs.width.indicator:
   renamed: tabs.indicator.width
 
 tabs.indicator.width:
-  default: 3
+  default: 0
   type:
     name: Int
     minval: 0
@@ -3056,12 +3056,12 @@ colors.prompts.selected.bg:
   desc: Background color for the selected item in filename prompts.
 
 colors.statusbar.normal.fg:
-  default: white
+  default: '#1F1F1F'
   type: QssColor
   desc: Foreground color of the statusbar.
 
 colors.statusbar.normal.bg:
-  default: black
+  default: '#F1F3F4'
   type: QssColor
   desc: Background color of the statusbar.
 
@@ -3096,12 +3096,12 @@ colors.statusbar.private.bg:
   desc: Background color of the statusbar in private browsing mode.
 
 colors.statusbar.command.fg:
-  default: white
+  default: '#1F1F1F'
   type: QssColor
   desc: Foreground color of the statusbar in command mode.
 
 colors.statusbar.command.bg:
-  default: black
+  default: '#FFFFFF'
   type: QssColor
   desc: Background color of the statusbar in command mode.
 
@@ -3141,7 +3141,7 @@ colors.statusbar.progress.bg:
   desc: Background color of the progress bar.
 
 colors.statusbar.url.fg:
-  default: white
+  default: '#1F1F1F'
   type: QssColor
   desc: Default foreground color of the URL in the statusbar.
 
@@ -3161,7 +3161,7 @@ colors.statusbar.url.success.http.fg:
   desc: Foreground color of the URL in the statusbar on successful load (http).
 
 colors.statusbar.url.success.https.fg:
-  default: lime
+  default: '#188038'
   type: QssColor
   desc: Foreground color of the URL in the statusbar on successful load
     (https).
@@ -3172,7 +3172,7 @@ colors.statusbar.url.warn.fg:
   desc: "Foreground color of the URL in the statusbar when there's a warning."
 
 colors.tabs.bar.bg:
-  default: '#555555'
+  default: '#D3E3FD'
   type: QssColor
   desc: Background color of the tab bar.
 
@@ -3197,82 +3197,82 @@ colors.tabs.indicator.system:
   desc: Color gradient interpolation system for the tab indicator.
 
 colors.tabs.odd.fg:
-  default: white
+  default: '#444746'
   type: QtColor
   desc: Foreground color of unselected odd tabs.
 
 colors.tabs.odd.bg:
-  default: grey
+  default: '#D3E3FD'
   type: QtColor
   desc: Background color of unselected odd tabs.
 
 colors.tabs.even.fg:
-  default: white
+  default: '#444746'
   type: QtColor
   desc: Foreground color of unselected even tabs.
 
 colors.tabs.even.bg:
-  default: darkgrey
+  default: '#D3E3FD'
   type: QtColor
   desc: Background color of unselected even tabs.
 
 colors.tabs.selected.odd.fg:
-  default: white
+  default: '#1F1F1F'
   type: QtColor
   desc: Foreground color of selected odd tabs.
 
 colors.tabs.selected.odd.bg:
-  default: black
+  default: '#FFFFFF'
   type: QtColor
   desc: Background color of selected odd tabs.
 
 colors.tabs.selected.even.fg:
-  default: white
+  default: '#1F1F1F'
   type: QtColor
   desc: Foreground color of selected even tabs.
 
 colors.tabs.selected.even.bg:
-  default: black
+  default: '#FFFFFF'
   type: QtColor
   desc: Background color of selected even tabs.
 
 colors.tabs.pinned.odd.fg:
-  default: white
+  default: '#1F1F1F'
   type: QtColor
   desc: Foreground color of pinned unselected odd tabs.
 
 colors.tabs.pinned.odd.bg:
-  default: seagreen
+  default: '#C2D7F8'
   type: QtColor
   desc: Background color of pinned unselected odd tabs.
 
 colors.tabs.pinned.even.fg:
-  default: white
+  default: '#1F1F1F'
   type: QtColor
   desc: Foreground color of pinned unselected even tabs.
 
 colors.tabs.pinned.even.bg:
-  default: darkseagreen
+  default: '#C2D7F8'
   type: QtColor
   desc: Background color of pinned unselected even tabs.
 
 colors.tabs.pinned.selected.odd.fg:
-  default: white
+  default: '#1F1F1F'
   type: QtColor
   desc: Foreground color of pinned selected odd tabs.
 
 colors.tabs.pinned.selected.odd.bg:
-  default: black
+  default: '#FFFFFF'
   type: QtColor
   desc: Background color of pinned selected odd tabs.
 
 colors.tabs.pinned.selected.even.fg:
-  default: white
+  default: '#1F1F1F'
   type: QtColor
   desc: Foreground color of pinned selected even tabs.
 
 colors.tabs.pinned.selected.even.bg:
-  default: black
+  default: '#FFFFFF'
   type: QtColor
   desc: Background color of pinned selected even tabs.
 
@@ -3677,205 +3677,65 @@ bindings.default:
   no_autoconfig: true
   default:
     normal:
-      <Escape>: clear-keychain ;; search ;; fullscreen --leave
-      o: cmd-set-text -s :open
-      go: cmd-set-text :open {url:pretty}
-      O: cmd-set-text -s :open -t
-      gO: cmd-set-text :open -t -r {url:pretty}
-      xo: cmd-set-text -s :open -b
-      xO: cmd-set-text :open -b -r {url:pretty}
-      wo: cmd-set-text -s :open -w
-      wO: cmd-set-text :open -w {url:pretty}
-      /: cmd-set-text /
-      ?: cmd-set-text ?
-      ":": "cmd-set-text :"
-      ga: open -t
+      <Escape>: clear-keychain ;; search ;; fullscreen --leave ;; stop
       <Ctrl-T>: open -t
-      <Ctrl-N>: open -w
-      <Ctrl-Shift-N>: open -p
-      d: tab-close
       <Ctrl-W>: tab-close
       <Ctrl-Shift-W>: close
-      D: tab-close -o
-      co: tab-only
-      T: cmd-set-text -sr :tab-focus
-      gm: tab-move
-      gK: tab-move -
-      gJ: tab-move +
-      J: tab-next
-      <Ctrl-PgDown>: tab-next
-      K: tab-prev
-      <Ctrl-PgUp>: tab-prev
-      gC: tab-clone
-      r: reload
-      <F5>: reload
-      R: reload -f
-      <Ctrl-F5>: reload -f
-      H: back
-      <back>: back
-      th: back -t
-      wh: back -w
-      L: forward
-      <forward>: forward
-      tl: forward -t
-      wl: forward -w
-      <F11>: fullscreen
-      f: hint
-      F: hint all tab
-      wf: hint all window
-      ;b: hint all tab-bg
-      ;f: hint all tab-fg
-      ;h: hint all hover
-      ;i: hint images
-      ;I: hint images tab
-      ;o: hint links fill :open {hint-url}
-      ;O: hint links fill :open -t -r {hint-url}
-      ;y: hint links yank
-      ;Y: hint links yank-primary
-      ;r: hint --rapid links tab-bg
-      ;R: hint --rapid links window
-      ;d: hint links download
-      ;t: hint inputs
-      gi: hint inputs --first
-      h: scroll left
-      j: scroll down
-      k: scroll up
-      l: scroll right
-      u: undo
-      U: undo -w
       <Ctrl-Shift-T>: undo
-      gg: scroll-to-perc 0
-      G: scroll-to-perc
-      n: search-next
-      N: search-prev
-      i: mode-enter insert
-      v: mode-enter caret
-      V: mode-enter caret ;; selection-toggle --line
-      "`": mode-enter set_mark
-      "'": mode-enter jump_mark
-      yy: yank
-      yY: yank -s
-      yt: yank title
-      yT: yank title -s
-      yd: yank domain
-      yD: yank domain -s
-      yp: yank pretty-url
-      yP: yank pretty-url -s
-      ym: yank inline [{title}]({url:yank})
-      yM: yank inline [{title}]({url:yank}) -s
-      pp: open -- {clipboard}
-      pP: open -- {primary}
-      Pp: open -t -- {clipboard}
-      PP: open -t -- {primary}
-      wp: open -w -- {clipboard}
-      wP: open -w -- {primary}
-      m: quickmark-save
-      b: cmd-set-text -s :quickmark-load
-      B: cmd-set-text -s :quickmark-load -t
-      wb: cmd-set-text -s :quickmark-load -w
-      M: bookmark-add
-      gb: cmd-set-text -s :bookmark-load
-      gB: cmd-set-text -s :bookmark-load -t
-      wB: cmd-set-text -s :bookmark-load -w
-      sf: save
-      ss: cmd-set-text -s :set
-      sl: cmd-set-text -s :set -t
-      sk: cmd-set-text -s :bind
-      -: zoom-out
-      +: zoom-in
-      =: zoom
-      "[[": navigate prev
-      "]]": navigate next
-      "{{": navigate prev -t
-      "}}": navigate next -t
-      gu: navigate up
-      gU: navigate up -t
-      <Ctrl-A>: navigate increment
-      <Ctrl-X>: navigate decrement
-      wi: devtools
-      wIh: devtools left
-      wIj: devtools bottom
-      wIk: devtools top
-      wIl: devtools right
-      wIw: devtools window
-      wIf: devtools-focus
-      gd: download
-      ad: download-cancel
-      cd: download-clear
-      gf: view-source
-      gt: cmd-set-text -s :tab-select
-      <Ctrl-Tab>: tab-focus last
-      <Ctrl-Shift-Tab>: nop
-      <Ctrl-^>: tab-focus last
-      <Ctrl-V>: mode-enter passthrough
+      <Ctrl-N>: open -w
+      <Ctrl-Shift-N>: open -p
+      <Ctrl-R>: reload
+      <F5>: reload
+      <Ctrl-Shift-R>: reload -f
+      <Ctrl-F5>: reload -f
+      <Alt-Left>: back
+      <back>: back
+      <Alt-Right>: forward
+      <forward>: forward
+      <Alt-Home>: home
+      <Ctrl-L>: cmd-set-text :open {url:pretty}
+      <Alt-D>: cmd-set-text :open {url:pretty}
+      <F6>: cmd-set-text :open {url:pretty}
+      <Ctrl-F>: cmd-set-text /
+      <F3>: search-next
+      <Ctrl-G>: search-next
+      <Shift-F3>: search-prev
+      <Ctrl-Shift-G>: search-prev
+      <Ctrl-Tab>: tab-next
+      <Ctrl-PgDown>: tab-next
+      <Ctrl-Shift-Tab>: tab-prev
+      <Ctrl-PgUp>: tab-prev
+      <Ctrl-1>: tab-focus 1
+      <Ctrl-2>: tab-focus 2
+      <Ctrl-3>: tab-focus 3
+      <Ctrl-4>: tab-focus 4
+      <Ctrl-5>: tab-focus 5
+      <Ctrl-6>: tab-focus 6
+      <Ctrl-7>: tab-focus 7
+      <Ctrl-8>: tab-focus 8
+      <Ctrl-9>: tab-focus -1
+      <Ctrl-+>: zoom-in
+      <Ctrl-=>: zoom-in
+      <Ctrl-->: zoom-out
+      <Ctrl-0>: zoom
+      <Ctrl-H>: history
+      <Ctrl-J>: open -t qute://downloads
+      <Ctrl-Shift-O>: bookmark-list
+      <Ctrl-Shift-E>: extensions-page
+      <Ctrl-D>: bookmark-add
+      <Ctrl-Shift-I>: devtools
+      <F12>: devtools
+      <Ctrl-U>: view-source
+      <Ctrl-P>: print
+      <Ctrl-S>: download
+      <F11>: fullscreen
       <Ctrl-Q>: quit
-      ZQ: quit
-      ZZ: quit --save
-      <Ctrl-F>: scroll-page 0 1
-      <Ctrl-B>: scroll-page 0 -1
-      <Ctrl-D>: scroll-page 0 0.5
-      <Ctrl-U>: scroll-page 0 -0.5
-      <Alt-1>: tab-focus 1
-      g0: tab-focus 1
-      g^: tab-focus 1
-      <Alt-2>: tab-focus 2
-      <Alt-3>: tab-focus 3
-      <Alt-4>: tab-focus 4
-      <Alt-5>: tab-focus 5
-      <Alt-6>: tab-focus 6
-      <Alt-7>: tab-focus 7
-      <Alt-8>: tab-focus 8
-      <Alt-9>: tab-focus -1
-      g$: tab-focus -1
-      <Ctrl-h>: home
-      <Ctrl-s>: stop
-      <Ctrl-Alt-p>: print
-      Ss: set
-      Sb: bookmark-list --jump
-      Sq: bookmark-list
-      Sh: history
+      <Ctrl-Shift-Q>: quit
+      <Alt-M>: tab-mute
+      <Alt-Shift-D>: tab-discard
+      <Alt-Shift-R>: tab-restore-discarded
       <Return>: selection-follow
       <Ctrl-Return>: selection-follow -t
-      .: cmd-repeat-last
-      <Ctrl-p>: tab-pin
-      <Alt-m>: tab-mute
-      gD: tab-give
-      q: macro-record
-      "@": macro-run
-      tsh: config-cycle -p -t -u *://{url:host}/* content.javascript.enabled
-        ;; reload
-      tSh: config-cycle -p -u *://{url:host}/* content.javascript.enabled
-        ;; reload
-      tsH: config-cycle -p -t -u *://*.{url:host}/* content.javascript.enabled
-        ;; reload
-      tSH: config-cycle -p -u *://*.{url:host}/* content.javascript.enabled
-        ;; reload
-      tsu: config-cycle -p -t -u {url} content.javascript.enabled ;; reload
-      tSu: config-cycle -p -u {url} content.javascript.enabled ;; reload
-      tph: config-cycle -p -t -u *://{url:host}/* content.plugins ;; reload
-      tPh: config-cycle -p -u *://{url:host}/* content.plugins ;; reload
-      tpH: config-cycle -p -t -u *://*.{url:host}/* content.plugins ;; reload
-      tPH: config-cycle -p -u *://*.{url:host}/* content.plugins ;; reload
-      tpu: config-cycle -p -t -u {url} content.plugins ;; reload
-      tPu: config-cycle -p -u {url} content.plugins ;; reload
-      tih: config-cycle -p -t -u *://{url:host}/* content.images ;; reload
-      tIh: config-cycle -p -u *://{url:host}/* content.images ;; reload
-      tiH: config-cycle -p -t -u *://*.{url:host}/* content.images ;; reload
-      tIH: config-cycle -p -u *://*.{url:host}/* content.images ;; reload
-      tiu: config-cycle -p -t -u {url} content.images ;; reload
-      tIu: config-cycle -p -u {url} content.images ;; reload
-      tch: config-cycle -p -t -u *://{url:host}/* content.cookies.accept
-        all no-3rdparty never ;; reload
-      tCh: config-cycle -p -u *://{url:host}/* content.cookies.accept
-        all no-3rdparty never ;; reload
-      tcH: config-cycle -p -t -u *://*.{url:host}/* content.cookies.accept
-        all no-3rdparty never ;; reload
-      tCH: config-cycle -p -u *://*.{url:host}/* content.cookies.accept
-        all no-3rdparty never ;; reload
-      tcu: config-cycle -p -t -u {url} content.cookies.accept
-        all no-3rdparty never ;; reload
-      tCu: config-cycle -p -u {url} content.cookies.accept
-        all no-3rdparty never ;; reload
     insert:
       <Ctrl-E>: edit-text
       <Shift-Ins>: insert-text -- {primary}
@@ -4096,6 +3956,28 @@ bindings.commands:
 
     * register: Entered when qutebrowser is waiting for a register name/key for
       commands like `:set-mark`.
+
+## tabs.memory_saver
+
+tabs.memory_saver.enabled:
+  default: true
+  type: Bool
+  desc: Automatically discard idle background tabs to free RAM like Chrome.
+
+tabs.memory_saver.idle_timeout:
+  default: 60
+  type: Int
+  desc: Minutes a background tab must be inactive before discarding.
+
+tabs.memory_saver.skip_pinned:
+  default: true
+  type: Bool
+  desc: Skip discarding pinned tabs during automatic memory saving.
+
+tabs.memory_saver.skip_audio:
+  default: true
+  type: Bool
+  desc: Skip discarding tabs that were recently audible.
 
 ## logging
 

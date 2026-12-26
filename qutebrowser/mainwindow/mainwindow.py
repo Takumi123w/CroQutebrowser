@@ -239,7 +239,7 @@ class MainWindow(QWidget):
                                     parent=self)
 
         self._add_widgets()
-        self._downloadview.show()
+        self._downloadview.hide()
 
         self._init_completion()
 
@@ -417,14 +417,6 @@ class MainWindow(QWidget):
         self._vbox.removeWidget(self.status)
         widgets: list[QWidget] = [self.tabbed_browser.widget]
 
-        downloads_position = config.val.downloads.position
-        if downloads_position == 'top':
-            widgets.insert(0, self._downloadview)
-        elif downloads_position == 'bottom':
-            widgets.append(self._downloadview)
-        else:
-            raise ValueError("Invalid position {}!".format(downloads_position))
-
         status_position = config.val.statusbar.position
         if status_position == 'top':
             widgets.insert(0, self.status)
@@ -548,10 +540,6 @@ class MainWindow(QWidget):
             self._on_fullscreen_requested)
         self.tabbed_browser.cur_fullscreen_requested.connect(
             self.status.maybe_hide)
-
-        # downloadview
-        self.tabbed_browser.cur_fullscreen_requested.connect(
-            self._downloadview.on_fullscreen_requested)
 
         # command input / completion
         mode_manager.entered.connect(

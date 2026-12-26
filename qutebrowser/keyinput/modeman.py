@@ -294,7 +294,22 @@ class ModeManager(QObject):
 
         forward_unbound_keys = config.cache['input.forward_unbound_keys']
 
-        if match != QKeySequence.SequenceMatch.NoMatch:
+        is_submit_key = event.key() in (
+            Qt.Key.Key_Return,
+            Qt.Key.Key_Enter,
+        ) and not has_modifier
+
+        is_typing_key = (
+            not has_modifier
+            and event.key() != Qt.Key.Key_Escape
+            and bool(event.text())
+        )
+
+        if is_submit_key and curmode != usertypes.KeyMode.insert:
+            filter_this = False
+        elif is_typing_key and curmode == usertypes.KeyMode.normal:
+            filter_this = False
+        elif match != QKeySequence.SequenceMatch.NoMatch:
             filter_this = True
         elif (parser.passthrough or forward_unbound_keys == 'all' or
               (forward_unbound_keys == 'auto' and is_non_alnum)):

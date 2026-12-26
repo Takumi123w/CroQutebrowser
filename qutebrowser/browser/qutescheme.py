@@ -13,6 +13,7 @@ import sys
 import html
 import json
 import os
+import pathlib
 import time
 import textwrap
 import urllib
@@ -448,11 +449,419 @@ def qute_settings(url: QUrl) -> _HandlerRet:
     # token to use here.
     csrf_token = secrets.token_urlsafe()
 
-    src = jinja.render('settings.html', title='settings',
+    src = jinja.render('settings.html', title='Settings',
                        configdata=configdata,
                        confget=config.instance.get_str,
                        csrf_token=csrf_token)
     return 'text/html', src
+
+
+@add_handler('flags')
+def qute_flags(_url: QUrl) -> _HandlerRet:
+    """Handler for qute://flags. View/change all advanced settings."""
+    global csrf_token
+    csrf_token = secrets.token_urlsafe()
+
+    src = jinja.render('flags.html', title='Experiments & Flags',
+                       configdata=configdata,
+                       confget=config.instance.get_str,
+                       csrf_token=csrf_token)
+    return 'text/html', src
+
+
+@add_handler('downloads')
+def qute_downloads(url: QUrl) -> _HandlerRet:
+    """Handler for qute://downloads. Chrome-style browser download history."""
+    import datetime
+    from urllib.parse import urlparse
+    from qutebrowser.browser import download_history
+
+    hist = download_history.get_history()
+    query = QUrlQuery(url)
+    action = url.path().lstrip('/')
+
+    if action == 'open':
+        rec_id = query.queryItemValue('id', QUrl.ComponentFormattingOption.FullyDecoded)
+        if rec_id:
+            hist.open_file(rec_id)
+    elif action == 'folder':
+        rec_id = query.queryItemValue('id', QUrl.ComponentFormattingOption.FullyDecoded)
+        if rec_id:
+            hist.show_in_folder(rec_id)
+    elif action == 'remove':
+        rec_id = query.queryItemValue('id', QUrl.ComponentFormattingOption.FullyDecoded)
+        if rec_id:
+            hist.remove(rec_id)
+    elif action == 'clear':
+        hist.clear(keep_active=True)
+
+    search = query.queryItemValue('q', QUrl.ComponentFormattingOption.FullyDecoded).strip()
+    filter_mode = query.queryItemValue('filter', QUrl.ComponentFormattingOption.FullyDecoded) or 'all'
+
+    all_entries = hist.entries()
+    items = hist.entries(query=search, status=filter_mode)
+    has_active = hist.has_active()
+
+    count_all = len(all_entries)
+    count_active = sum(1 for it in all_entries if it['status'] == 'in_progress')
+    count_done = sum(1 for it in all_entries if it['status'] == 'completed')
+    count_interrupted = sum(1 for it in all_entries if it['status'] in ('failed', 'cancelled'))
+
+    def _fmt_size(n: int) -> str:
+        if n < 0:
+            return ''
+        if n >= 1024 * 1024 * 1024:
+            return f"{n / (1024 ** 3):.2f} GB"
+        if n >= 1024 * 1024:
+            return f"{n / (1024 ** 2):.2f} MB"
+        if n >= 1024:
+            return f"{n / 1024:.1f} KB"
+        return f"{n} B"
+
+    def _file_icon(name: str) -> str:
+        ext = os.path.splitext(name.lower())[1]
+        if ext in ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp'):
+            return 'IMG'
+        if ext in ('.zip', '.tar', '.gz', '.bz2', '.xz', '.7z', '.rar', '.crx'):
+            return 'ZIP'
+        if ext in ('.mp4', '.mkv', '.webm', '.avi', '.mov'):
+            return 'VID'
+        if ext in ('.mp3', '.flac', '.wav', '.ogg', '.m4a'):
+            return 'AUD'
+        if ext == '.pdf':
+            return 'PDF'
+        if ext in ('.py', '.js', '.ts', '.html', '.css', '.json', '.sh', '.c', '.cpp'):
+            return 'CODE'
+        return 'FILE'
+
+    def _date_label(ts: float) -> str:
+        if not ts:
+            return 'Earlier'
+        d = datetime.date.fromtimestamp(ts)
+        today = datetime.date.today()
+        if d == today:
+            return 'Today'
+        if d == today - datetime.timedelta(days=1):
+            return 'Yesterday'
+        return d.strftime('%B %d, %Y')
+
+    def _render_card(it: dict, *, compact: bool = False) -> str:
+        rid = html.escape(it['id'])
+        name = html.escape(it['filename'])
+        icon = _file_icon(it['filename'])
+        dl_url = it.get('url') or ''
+        esc_url = html.escape(dl_url)
+        domain = ''
+        if dl_url:
+            try:
+                domain = urlparse(dl_url).netloc or dl_url
+            except ValueError:
+                domain = dl_url
+        esc_domain = html.escape(domain)
+        status = it['status']
+        exists = bool(it.get('exists'))
+        done = int(it.get('bytes_done') or 0)
+        total = int(it.get('bytes_total') if it.get('bytes_total') is not None else -1)
+        ts = float(it.get('finished_at') or it.get('started_at') or 0.0)
+        time_str = datetime.datetime.fromtimestamp(ts).strftime('%H:%M') if ts else ''
+
+        progress_html = ''
+        if status == 'in_progress':
+            pct = int(min(100, (done * 100) / total)) if total > 0 else 0
+            size_part = f"{_fmt_size(done)} / {_fmt_size(total)}" if total > 0 else _fmt_size(done)
+            meta_status = f"Downloading · {size_part}" + (f" ({pct}%)" if total > 0 else '')
+            progress_html = (
+                f"<div class='bar'><div class='fill' style='width:{pct if total > 0 else 40}%'></div></div>"
+            )
+            title_html = f"<span class='fname'>{name}</span>"
+            card_cls = 'item active'
+        elif status == 'completed':
+            size_part = _fmt_size(total if total > 0 else done)
+            if exists:
+                meta_status = f"Completed · {size_part} · {time_str}" if size_part else f"Completed · {time_str}"
+                title_html = f"<a class='fname' href='qute://downloads/open?id={rid}'>{name}</a>"
+                card_cls = 'item'
+            else:
+                meta_status = f"Removed from disk · {time_str}"
+                title_html = f"<span class='fname deleted'>{name}</span>"
+                card_cls = 'item missing'
+        elif status == 'failed':
+            err_txt = html.escape(it.get('error_msg') or 'Download failed')
+            meta_status = f"Failed · {err_txt}"
+            title_html = f"<span class='fname failed'>{name}</span>"
+            card_cls = 'item failed'
+        else:
+            meta_status = f"Cancelled · {time_str}"
+            title_html = f"<span class='fname deleted'>{name}</span>"
+            card_cls = 'item missing'
+
+        actions = []
+        if status == 'completed' and exists:
+            actions.append(f"<a class='btn primary' href='qute://downloads/open?id={rid}'>Open</a>")
+            actions.append(f"<a class='btn' href='qute://downloads/folder?id={rid}'>Show in folder</a>")
+        actions.append(f"<a class='btn danger' href='qute://downloads/remove?id={rid}' title='Remove from history'>✕</a>")
+        actions_html = ''.join(actions)
+
+        url_line = f"<div class='src'><a href='{esc_url}'>{esc_domain}</a></div>" if esc_url and not compact else ''
+        if compact:
+            return (
+                f"<article class='recent-card {status}'>"
+                f"<div class='r-top'><span class='badge-icon'>{icon}</span>"
+                f"<div class='r-meta'>{title_html}<div class='sub'>{html.escape(meta_status)}</div></div></div>"
+                f"{progress_html}"
+                f"</article>"
+            )
+        return (
+            f"<article class='{card_cls}'>"
+            f"<div class='icon'>{icon}</div>"
+            f"<div class='meta'>{title_html}{url_line}"
+            f"<div class='sub'>{html.escape(meta_status)}</div>{progress_html}</div>"
+            f"<div class='actions'>{actions_html}</div>"
+            f"</article>"
+        )
+
+    recent_html = ''
+    if filter_mode == 'all' and not search and all_entries:
+        recent_cards = ''.join(_render_card(it, compact=True) for it in all_entries[:3])
+        recent_html = (
+            "<section class='section'>"
+            "<div class='section-title'>Recent downloads</div>"
+            f"<div class='recent-grid'>{recent_cards}</div>"
+            "</section>"
+        )
+
+    if items:
+        groups: dict[str, list[dict]] = {}
+        for it in items:
+            lbl = _date_label(float(it.get('started_at') or 0.0))
+            groups.setdefault(lbl, []).append(it)
+        sections = []
+        for lbl, grp in groups.items():
+            cards = '\n'.join(_render_card(it) for it in grp)
+            sections.append(
+                f"<section class='section'>"
+                f"<div class='section-title'>{html.escape(lbl)}</div>"
+                f"<div class='list'>{cards}</div>"
+                f"</section>"
+            )
+        body_html = recent_html + '\n'.join(sections)
+    else:
+        body_html = (
+            "<div class='empty'>"
+            "<div class='empty-title'>No browser downloads yet</div>"
+            "<div class='empty-sub'>Only files downloaded through this browser appear in download history.</div>"
+            "</div>"
+        )
+
+    q_esc = html.escape(search)
+    refresh_meta = "<meta http-equiv='refresh' content='2'>" if has_active else ''
+    clear_btn = (
+        "<a class='btn danger' href='qute://downloads/clear'>Clear all</a>"
+        if all_entries else ''
+    )
+
+    page = (
+        f"<!doctype html><html><head><meta charset='utf-8'>{refresh_meta}<title>Downloads</title>"
+        "<style>"
+        ":root{--bg:#f8f9fa;--surface:#fff;--text:#202124;--muted:#5f6368;--line:#dadce0;--blue:#1a73e8;--blue-soft:rgba(26,115,232,.12);--danger:#c5221f}"
+        "@media(prefers-color-scheme:dark){:root{--bg:#202124;--surface:#292a2d;--text:#e8eaed;--muted:#9aa0a6;--line:#3c4043;--blue:#8ab4f8;--blue-soft:rgba(138,180,248,.16);--danger:#f28b82}}"
+        "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,sans-serif}"
+        ".topbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:16px;padding:12px 24px;background:var(--surface);border-bottom:1px solid var(--line)}"
+        ".brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:18px;white-space:nowrap}"
+        ".search{flex:1;max-width:560px}.search input{width:100%;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--text);outline:none}"
+        ".search input:focus{border-color:var(--blue)}"
+        ".layout{display:grid;grid-template-columns:220px 1fr;min-height:calc(100vh - 58px)}"
+        ".sidebar{padding:16px 12px;border-right:1px solid var(--line);background:var(--surface)}"
+        ".nav-link{display:block;padding:9px 14px;border-radius:0 999px 999px 0;color:var(--text);text-decoration:none;margin-bottom:4px;font-size:13px}"
+        ".nav-link.active{background:var(--blue-soft);color:var(--blue);font-weight:600}"
+        ".main{padding:20px 28px;max-width:960px;width:100%}"
+        ".section{margin-bottom:22px}.section-title{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 10px 4px}"
+        ".recent-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}"
+        ".recent-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}"
+        ".r-top{display:flex;align-items:center;gap:10px;min-width:0}.r-meta{min-width:0;flex:1}"
+        ".badge-icon{flex-shrink:0;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue);font-size:10px;font-weight:700}"
+        ".list{display:flex;flex-direction:column;gap:10px}"
+        ".item{display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}"
+        ".item.active{border-color:var(--blue)}"
+        ".icon{flex-shrink:0;width:42px;height:42px;border-radius:10px;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue);font-size:11px;font-weight:700}"
+        ".meta{flex:1;min-width:0}"
+        ".fname{color:var(--blue);text-decoration:none;font-weight:600;word-break:break-all;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
+        ".fname.deleted{color:var(--muted);text-decoration:line-through}"
+        ".fname.failed{color:var(--danger)}"
+        ".src{font-size:12px;margin-top:2px}.src a{color:var(--muted);text-decoration:none}"
+        ".sub{color:var(--muted);font-size:12px;margin-top:2px}"
+        ".bar{height:5px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:6px}.fill{height:100%;background:var(--blue);border-radius:999px}"
+        ".actions{display:flex;align-items:center;gap:6px;flex-shrink:0}"
+        ".btn{padding:6px 12px;border:1px solid var(--line);border-radius:999px;color:var(--text);text-decoration:none;font-size:12px;white-space:nowrap}"
+        ".btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}"
+        ".btn.danger{color:var(--danger)}"
+        ".empty{padding:48px 24px;text-align:center;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:12px}"
+        ".empty-title{font-size:16px;font-weight:600;color:var(--text);margin-bottom:6px}"
+        ".empty-sub{font-size:13px}"
+        "</style></head><body>"
+        "<header class='topbar'><div class='brand'>⬇ Downloads</div>"
+        "<form class='search' action='qute://downloads' method='get'>"
+        f"<input name='q' value='{q_esc}' placeholder='Search download history'>"
+        f"<input type='hidden' name='filter' value='{html.escape(filter_mode)}'></form>"
+        f"{clear_btn}</header>"
+        "<div class='layout'><aside class='sidebar'>"
+        f"<a class='nav-link {'active' if filter_mode=='all' else ''}' href='qute://downloads?filter=all'>All downloads ({count_all})</a>"
+        f"<a class='nav-link {'active' if filter_mode=='active' else ''}' href='qute://downloads?filter=active'>In progress ({count_active})</a>"
+        f"<a class='nav-link {'active' if filter_mode=='completed' else ''}' href='qute://downloads?filter=completed'>Completed ({count_done})</a>"
+        f"<a class='nav-link {'active' if filter_mode=='interrupted' else ''}' href='qute://downloads?filter=interrupted'>Interrupted ({count_interrupted})</a>"
+        "</aside><main class='main'>"
+        f"{body_html}</main></div></body></html>"
+    )
+    return 'text/html', page
+
+
+@add_handler('extensions')
+def qute_extensions(url: QUrl) -> _HandlerRet:
+    """Handler for qute://extensions. Manage QtWebEngine extensions."""
+    import html
+    from qutebrowser.extensions import webengine_ext
+
+    ctrl = webengine_ext.get_controller()
+    query = QUrlQuery(url)
+    action = url.path().lstrip('/')
+
+    if action == 'load':
+        path = query.queryItemValue('path', QUrl.ComponentFormattingOption.FullyDecoded)
+        if path:
+            ctrl.load_unpacked(path)
+    elif action == 'install':
+        path = query.queryItemValue('path', QUrl.ComponentFormattingOption.FullyDecoded)
+        if path:
+            ctrl.install_package(path)
+    elif action == 'toggle':
+        ext_id = query.queryItemValue('id', QUrl.ComponentFormattingOption.FullyDecoded)
+        enabled = query.queryItemValue('enabled', QUrl.ComponentFormattingOption.FullyDecoded) == '1'
+        if ext_id:
+            ctrl.set_enabled(ext_id, enabled)
+    elif action == 'uninstall':
+        ext_id = query.queryItemValue('id', QUrl.ComponentFormattingOption.FullyDecoded)
+        if ext_id:
+            ctrl.uninstall(ext_id)
+
+    search = query.queryItemValue('q', QUrl.ComponentFormattingOption.FullyDecoded).strip()
+    filter_mode = query.queryItemValue('filter', QUrl.ComponentFormattingOption.FullyDecoded) or 'all'
+    dev_mode = query.queryItemValue('dev', QUrl.ComponentFormattingOption.FullyDecoded) == '1'
+
+    items = ctrl.list_extensions()
+    if search:
+        q_low = search.lower()
+        items = [
+            it for it in items
+            if q_low in (it['name'] or '').lower()
+            or q_low in (it['description'] or '').lower()
+            or q_low in (it['id'] or '').lower()
+        ]
+    if filter_mode == 'enabled':
+        items = [it for it in items if it['enabled']]
+    elif filter_mode == 'disabled':
+        items = [it for it in items if not it['enabled']]
+
+    enabled_count = sum(1 for it in ctrl.list_extensions() if it['enabled'])
+    total_count = len(ctrl.list_extensions())
+
+    rows = []
+    for it in items:
+        eid = html.escape(it['id'])
+        name = html.escape(it['name'] or eid)
+        desc = html.escape(it['description'])
+        path = html.escape(it['path'])
+        popup_url = html.escape(it.get('popup_url') or '')
+        enabled = it['enabled']
+        checked = 'checked' if enabled else ''
+        next_enabled = '0' if enabled else '1'
+        status_cls = 'on' if enabled else 'off'
+        status_text = 'Enabled' if enabled else 'Disabled'
+        popup_link = (
+            f"<a class='btn' href='{popup_url}' target='_blank'>Popup</a>"
+            if popup_url else ''
+        )
+        dev_meta = f"<div class='meta mono'>ID: {eid} · {path}</div>" if dev_mode else ''
+        rows.append(
+            f"<article class='card {status_cls}'>"
+            f"<div class='card-top'>"
+            f"<div><div class='title'>{name}</div>"
+            f"<div class='desc'>{desc or 'No description available.'}</div></div>"
+            f"<span class='badge'>{status_text}</span>"
+            f"</div>"
+            f"{dev_meta}"
+            f"<div class='card-bottom'>"
+            f"<div class='actions'>"
+            f"<a class='btn danger' href='qute://extensions/uninstall?id={eid}'>Remove</a>"
+            f"{popup_link}"
+            f"</div>"
+            f"<a class='switch' href='qute://extensions/toggle?id={eid}&enabled={next_enabled}' aria-label='Toggle {name}'>"
+            f"<input type='checkbox' {checked} tabindex='-1'><span></span></a>"
+            f"</div></article>"
+        )
+    cards = '\n'.join(rows) if rows else "<div class='empty'>No matching extensions.</div>"
+    q_esc = html.escape(search)
+    dev_next = '0' if dev_mode else '1'
+    dev_active = 'active' if dev_mode else ''
+    dev_panel = (
+        "<section class='dev-bar'>"
+        "<form action='qute://extensions/load' method='get'>"
+        "<input name='path' placeholder='Load unpacked extension folder (/path/to/ext)'>"
+        "<button type='submit'>Load unpacked</button></form>"
+        "<form action='qute://extensions/install' method='get'>"
+        "<input name='path' placeholder='Install package (.crx / archive)'>"
+        "<button type='submit'>Install .crx</button></form>"
+        "</section>"
+    ) if dev_mode else ''
+
+    page = (
+        "<!doctype html><html><head><meta charset='utf-8'><title>Extensions</title>"
+        "<style>"
+        ":root{--bg:#f8f9fa;--surface:#fff;--text:#202124;--muted:#5f6368;--line:#dadce0;--blue:#1a73e8;--danger:#c5221f}"
+        "@media(prefers-color-scheme:dark){:root{--bg:#202124;--surface:#292a2d;--text:#e8eaed;--muted:#9aa0a6;--line:#3c4043;--blue:#8ab4f8;--danger:#f28b82}}"
+        "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,sans-serif}"
+        ".topbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--line)}"
+        ".brand{font-weight:600;font-size:18px;white-space:nowrap}"
+        ".search{flex:1;max-width:560px}.search input{width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}"
+        ".dev-toggle{padding:7px 14px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:var(--text);font-size:13px;white-space:nowrap}"
+        ".dev-toggle.active{background:var(--blue);color:#fff;border-color:var(--blue)}"
+        ".layout{display:grid;grid-template-columns:220px 1fr;min-height:calc(100vh - 57px)}"
+        ".sidebar{padding:16px 12px;border-right:1px solid var(--line);background:var(--surface)}"
+        ".nav-link{display:block;padding:9px 14px;border-radius:0 999px 999px 0;color:var(--text);text-decoration:none;margin-bottom:4px}"
+        ".nav-link.active{background:color-mix(in srgb,var(--blue) 16%,transparent);color:var(--blue);font-weight:600}"
+        ".main{padding:20px 28px;max-width:1120px}"
+        ".dev-bar{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px;margin-bottom:18px;background:var(--surface);border:1px solid var(--line);border-radius:10px}"
+        ".dev-bar form{display:flex;gap:8px}.dev-bar input{flex:1;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text)}"
+        ".dev-bar button{padding:7px 12px;border:0;border-radius:6px;background:var(--blue);color:#fff;cursor:pointer}"
+        ".grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}"
+        ".card{display:flex;flex-direction:column;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-height:150px}"
+        ".card.off{opacity:.75}.card-top{display:flex;justify-content:space-between;gap:12px}"
+        ".title{font-weight:600;font-size:15px}.desc{color:var(--muted);font-size:13px;margin-top:4px}"
+        ".badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);height:fit-content;color:var(--muted)}"
+        ".meta{color:var(--muted);font-size:12px;margin-top:10px;word-break:break-all}.mono{font-family:ui-monospace,monospace}"
+        ".card-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}"
+        ".actions{display:flex;gap:8px}.btn{padding:5px 10px;border:1px solid var(--line);border-radius:6px;color:var(--text);text-decoration:none;font-size:12px}"
+        ".btn.danger{color:var(--danger)}.switch input{display:none}"
+        ".switch span{display:inline-block;width:36px;height:20px;border-radius:999px;background:#80868b;position:relative;vertical-align:middle}"
+        ".switch span::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}"
+        ".switch input:checked+span{background:var(--blue)}.switch input:checked+span::after{transform:translateX(16px)}"
+        ".empty{padding:32px;text-align:center;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:10px}"
+        "</style></head><body>"
+        "<header class='topbar'><div class='brand'>Extensions</div>"
+        "<form class='search' action='qute://extensions' method='get'>"
+        f"<input name='q' value='{q_esc}' placeholder='Search extensions'>"
+        f"<input type='hidden' name='filter' value='{html.escape(filter_mode)}'>"
+        f"<input type='hidden' name='dev' value='{'1' if dev_mode else '0'}'></form>"
+        f"<a class='dev-toggle {dev_active}' href='qute://extensions?filter={html.escape(filter_mode)}&dev={dev_next}'>Developer mode</a></header>"
+        "<div class='layout'><aside class='sidebar'>"
+        f"<a class='nav-link {'active' if filter_mode=='all' else ''}' href='qute://extensions?filter=all&dev={'1' if dev_mode else '0'}'>All ({total_count})</a>"
+        f"<a class='nav-link {'active' if filter_mode=='enabled' else ''}' href='qute://extensions?filter=enabled&dev={'1' if dev_mode else '0'}'>Enabled ({enabled_count})</a>"
+        f"<a class='nav-link {'active' if filter_mode=='disabled' else ''}' href='qute://extensions?filter=disabled&dev={'1' if dev_mode else '0'}'>Disabled ({total_count - enabled_count})</a>"
+        "<a class='nav-link' href='qute://bindings'>Keyboard shortcuts</a>"
+        "</aside><main class='main'>"
+        f"{dev_panel}<div class='grid'>{cards}</div>"
+        "</main></div></body></html>"
+    )
+    return 'text/html', page
 
 
 @add_handler('bindings')

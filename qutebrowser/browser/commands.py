@@ -1899,3 +1899,59 @@ class CommandDispatcher:
 
         log.misc.debug('state before fullscreen: {}'.format(
             debug.qflags_key(Qt, window.state_before_fullscreen)))
+
+    @cmdutils.register(instance='command-dispatcher', scope='window')
+    def tab_discard(self, count: int | None = None, force: bool = False):
+        """Discard a tab to free memory, keeping its slot and history.
+
+        Args:
+            count: 1-based tab index to discard, or None for current/eligible tab.
+            force: Discard even if pinned, audible, or fullscreen.
+        """
+        try:
+            saver = objreg.get('memory-saver')
+        except KeyError:
+            raise cmdutils.CommandError("Memory saver is not initialized.")
+
+        tab = self._cntwidget(count)
+        if tab is None:
+            raise cmdutils.CommandError("No matching tab found.")
+
+        if tab is self._tabbed_browser.widget.currentWidget() and not force:
+            raise cmdutils.CommandError("Cannot discard active tab without --force.")
+
+        if not saver.discard_tab(tab, force=force):
+            raise cmdutils.CommandError("Tab could not be discarded.")
+
+    @cmdutils.register(instance='command-dispatcher', scope='window')
+    def tab_discard_inactive(self, force: bool = False):
+        """Discard all eligible background tabs in the current window.
+
+        Args:
+            force: Discard even if pinned, audible, or fullscreen.
+        """
+        try:
+            saver = objreg.get('memory-saver')
+        except KeyError:
+            raise cmdutils.CommandError("Memory saver is not initialized.")
+
+        saver.discard_inactive_tabs(self._win_id, force=force)
+
+    @cmdutils.register(instance='command-dispatcher', scope='window')
+    def tab_restore_discarded(self, count: int | None = None):
+        """Restore a discarded tab immediately.
+
+        Args:
+            count: 1-based tab index to restore, or None for current tab.
+        """
+        try:
+            saver = objreg.get('memory-saver')
+        except KeyError:
+            raise cmdutils.CommandError("Memory saver is not initialized.")
+
+        tab = self._cntwidget(count)
+        if tab is None:
+            raise cmdutils.CommandError("No matching tab found.")
+
+        if not saver.restore_tab(tab):
+            message.info("Tab is not discarded.")

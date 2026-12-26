@@ -448,6 +448,11 @@ def _init_modules(*, args):
     save_manager = savemanager.SaveManager(objects.qapp)
     objreg.register('save-manager', save_manager)
     quitter.instance.shutting_down.connect(save_manager.shutdown)
+
+    log.init.debug("Initializing memory saver...")
+    from qutebrowser.browser import memory_saver
+    mem_saver = memory_saver.init()
+    quitter.instance.shutting_down.connect(mem_saver.stop)
     configinit.late_init(save_manager)
 
     log.init.debug("Checking backend requirements...")

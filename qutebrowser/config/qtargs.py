@@ -104,22 +104,10 @@ def _qtwebengine_features(  # noqa: C901
 
     if utils.is_linux:
         # Enable WebRTC PipeWire for screen capturing on Wayland.
-        #
-        # This is disabled in Chromium by default because of the "dialog hell":
-        # https://bugs.chromium.org/p/chromium/issues/detail?id=682122#c50
-        # https://github.com/flatpak/xdg-desktop-portal-gtk/issues/204
-        #
-        # However, we don't have Chromium's confirmation dialog in qutebrowser,
-        # so we should only get qutebrowser's permission dialog.
-        #
-        # In theory this would be supported with Qt 5.15.0 already, but
-        # QtWebEngine only started picking up PipeWire correctly with Qt
-        # 5.15.1.
-        #
-        # This only should be enabled on Wayland, but it's too early to check
-        # that, as we don't have a QApplication available at this point. Thus,
-        # just turn it on unconditionally on Linux, which shouldn't hurt.
         enabled_features.append('WebRTCPipeWireCapturer')
+        # Avoid VA-API/Vulkan video decode crashes on legacy Intel GPUs (e.g. Haswell).
+        disabled_features.append('VaapiIgnoreDriverChecks')
+        disabled_features.append('Vulkan')
 
     if not utils.is_mac:
         # Enable overlay scrollbars.
@@ -414,6 +402,9 @@ def init_envvars() -> None:
 
     if config.val.qt.highdpi:
         os.environ['QT_ENABLE_HIGHDPI_SCALING'] = '1'
+
+    if utils.is_linux and 'LIBVA_DRIVER_NAME' not in os.environ:
+        os.environ['LIBVA_DRIVER_NAME'] = 'i965'
 
     for var, val in config.val.qt.environ.items():
         if val is None and var in os.environ:

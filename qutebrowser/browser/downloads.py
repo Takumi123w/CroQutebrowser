@@ -948,6 +948,30 @@ class AbstractDownloadManager(QObject):
         download.pdfjs_requested.connect(self._on_pdfjs_requested)
 
         download.basename = suggested_filename
+
+        from qutebrowser.browser import download_history
+        dl_hist = download_history.get_history()
+        hist_id = dl_hist.record_start(download)
+        download.data_changed.connect(
+            lambda: dl_hist.update_from_download(hist_id, download))
+        def _on_hist_finished():
+            dl_hist.update_from_download(hist_id, download, force_save=True)
+            if getattr(download, 'successful', False):
+                rec = dl_hist.get(hist_id)
+                if rec is not None and rec.path and rec.path.lower().endswith('.crx'):
+                    from qutebrowser.extensions import webengine_ext
+                    QTimer.singleShot(
+                        0, lambda p=rec.path: webengine_ext.open_crx_and_show(p))
+
+        download.finished.connect(_on_hist_finished)
+        download.cancelled.connect(
+            lambda: dl_hist.update_from_download(
+                hist_id, download, status_override='cancelled', force_save=True))
+        download.error.connect(
+            lambda msg: dl_hist.update_from_download(
+                hist_id, download, status_override='failed',
+                error_msg=msg, force_save=True))
+
         idx = len(self.downloads)
         download.index = idx + 1  # "Human readable" index
         self.begin_insert_row.emit(idx)

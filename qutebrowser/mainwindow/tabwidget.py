@@ -13,13 +13,14 @@ from qutebrowser.qt.core import (pyqtSignal, pyqtSlot, Qt, QSize, QRect, QPoint,
                           QTimer, QUrl)
 from qutebrowser.qt.widgets import (QTabWidget, QTabBar, QSizePolicy, QProxyStyle,
                              QStyle, QStylePainter, QStyleOptionTab,
-                             QCommonStyle)
-from qutebrowser.qt.gui import QIcon, QPalette, QColor
+                             QCommonStyle, QToolButton)
+from qutebrowser.qt.gui import QIcon, QPalette, QColor, QPainter, QPainterPath
 
 from qutebrowser.utils import qtutils, objreg, utils, usertypes, log
 from qutebrowser.config import config, stylesheet
 from qutebrowser.misc import objects, debugcachestats
 from qutebrowser.browser import browsertab
+from qutebrowser.mainwindow import toolbar
 
 
 class TabWidget(QTabWidget):
@@ -40,28 +41,104 @@ class TabWidget(QTabWidget):
     MUTE_STRING = '[M] '
     AUDIBLE_STRING = '[A] '
 
-    def __init__(self, win_id, parent=None):
+    def __init__(self, win_id, parent=None, *, private: bool = False):
         super().__init__(parent)
+        self._private = private
         bar = TabBar(win_id, self)
         self.setStyle(TabBarStyle())
         self.setTabBar(bar)
-        bar.tabCloseRequested.connect(self.tabCloseRequested)
+        self.toolbar = toolbar.ChromeToolbar(
+            win_id=win_id, private=private, parent=self)
+        self._new_tab_btn = QToolButton(self)
+        self._new_tab_btn.setObjectName('ChromeNewTabBtn')
+        self._new_tab_btn.setText('+')
+        self._new_tab_btn.setToolTip('New tab')
+        self._new_tab_btn.setFixedSize(QSize(26, 26))
+        self._new_tab_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._new_tab_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._new_tab_btn.clicked.connect(self._on_new_tab_requested)
+        btn_fg = '#E8EAED' if private else '#444746'
+        btn_hover = '#3C4043' if private else '#BDD4F9'
+        self._new_tab_btn.setStyleSheet(f"""
+            QToolButton#ChromeNewTabBtn {{
+                background-color: transparent;
+                color: {btn_fg};
+                border: none;
+                border-radius: 13px;
+                font-size: 17px;
+                font-weight: 400;
+                padding-bottom: 2px;
+            }}
+            QToolButton#ChromeNewTabBtn:hover {{
+                background-color: {btn_hover};
+            }}
+        """)
         bar.tabMoved.connect(functools.partial(
             QTimer.singleShot, 0, self.update_tab_titles))
+        bar.tabMoved.connect(functools.partial(
+            QTimer.singleShot, 0, self.update_chrome_geometry))
         bar.currentChanged.connect(self._on_current_changed)
         bar.new_tab_requested.connect(self._on_new_tab_requested)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setDocumentMode(True)
         self.setUsesScrollButtons(True)
         bar.setDrawBase(False)
+        bar.setExpanding(False)
         self._init_config()
         config.instance.changed.connect(self._init_config)
+        QTimer.singleShot(0, self.update_chrome_geometry)
+
+    def toolbar_visible(self) -> bool:
+        """Whether the Chrome navigation toolbar should be shown."""
+        tab = self.currentWidget()
+        if tab is not None and tab.data.fullscreen:
+            return False
+        return config.val.tabs.position == QTabWidget.TabPosition.North
+
+    def update_chrome_geometry(self) -> None:
+        """Position the Chrome toolbar below the tab strip and the + button."""
+        bar = self.tab_bar()
+        show_toolbar = self.toolbar_visible()
+        self.toolbar.setVisible(show_toolbar)
+        if show_toolbar:
+            top = bar.height() if bar.isVisible() else 0
+            self.toolbar.setGeometry(0, top, self.width(), self.toolbar.HEIGHT)
+            self.toolbar.raise_()
+
+        show_plus = (
+            bar.isVisible() and
+            config.val.tabs.position == QTabWidget.TabPosition.North
+        )
+        self._new_tab_btn.setVisible(show_plus)
+        if show_plus:
+            count = bar.count()
+            if count > 0:
+                last_rect = bar.tabRect(count - 1)
+                max_x = self.width() - self._new_tab_btn.width() - 6
+                if last_rect.isValid():
+                    x = max(8, min(last_rect.right() + 6, max_x))
+                else:
+                    x = 8
+                y = max(0, (bar.height() - self._new_tab_btn.height()) // 2)
+            else:
+                x = 8
+                y = max(0, (bar.height() - self._new_tab_btn.height()) // 2)
+            self._new_tab_btn.move(x, y)
+            self._new_tab_btn.raise_()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.update_chrome_geometry()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.update_chrome_geometry()
 
     @config.change_filter('tabs')
     def _init_config(self):
         """Initialize attributes based on the config."""
         self.setMovable(True)
-        self.setTabsClosable(False)
+        self.setTabsClosable(True)
         position = config.val.tabs.position
         selection_behavior = config.val.tabs.select_on_remove
         self.setTabPosition(position)
@@ -70,8 +147,10 @@ class TabWidget(QTabWidget):
         tabbar = self.tab_bar()
         tabbar.vertical = position in [
             QTabWidget.TabPosition.West, QTabWidget.TabPosition.East]
+        tabbar.setExpanding(tabbar.vertical)
         tabbar.setSelectionBehaviorOnRemove(selection_behavior)
         tabbar.refresh()
+        self.update_chrome_geometry()
 
     def tab_bar(self) -> "TabBar":
         """Get the TabBar for this TabWidget."""
@@ -248,11 +327,13 @@ class TabWidget(QTabWidget):
         """Update titles when a tab was inserted."""
         super().tabInserted(idx)
         self.update_tab_titles()
+        QTimer.singleShot(0, self.update_chrome_geometry)
 
     def tabRemoved(self, idx):
         """Update titles when a tab was removed."""
         super().tabRemoved(idx)
         self.update_tab_titles()
+        QTimer.singleShot(0, self.update_chrome_geometry)
 
     def addTab(self, page, icon_or_text, text_or_empty=None):
         """Override addTab to use our own text setting logic.
@@ -382,6 +463,8 @@ class TabBar(QTabBar):
         TabBar {
             font: {{ conf.fonts.tabs.unselected }};
             background-color: {{ conf.colors.tabs.bar.bg }};
+            padding-top: 6px;
+            padding-left: 6px;
         }
 
         TabBar::tab:selected {
@@ -549,6 +632,7 @@ class TabBar(QTabBar):
         if (e.button() == Qt.MouseButton.RightButton and button == 'right' or
                 e.button() == Qt.MouseButton.MiddleButton and button == 'middle'):
             e.accept()
+            self.drag_in_progress = False
             idx = self.tabAt(e.pos())
             if idx == -1:
                 action = config.val.tabs.close_mouse_button_on_bar
@@ -869,11 +953,44 @@ class TabBarStyle(QProxyStyle):
             self.drawControl(QStyle.ControlElement.CE_TabBarTabShape, opt, p, widget)
             self.drawControl(QStyle.ControlElement.CE_TabBarTabLabel, opt, p, widget)
         elif element == QStyle.ControlElement.CE_TabBarTabShape:
-            p.fillRect(opt.rect, opt.palette.window())
+            is_selected = bool(opt.state & QStyle.StateFlag.State_Selected)
+            is_hovered = bool(opt.state & QStyle.StateFlag.State_MouseOver)
+            bg_color = opt.palette.window().color()
+            rect = opt.rect
+            p.save()
+            p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            if is_selected:
+                # Chrome rounded top tab seamlessly joined to the toolbar below
+                r = 8
+                path = QPainterPath()
+                path.moveTo(rect.left(), rect.bottom() + 1)
+                path.lineTo(rect.left(), rect.top() + r)
+                path.quadTo(rect.left(), rect.top(), rect.left() + r, rect.top())
+                path.lineTo(rect.right() - r, rect.top())
+                path.quadTo(rect.right(), rect.top(), rect.right(), rect.top() + r)
+                path.lineTo(rect.right(), rect.bottom() + 1)
+                path.closeSubpath()
+                p.fillPath(path, bg_color)
+            else:
+                if is_hovered:
+                    r = 8
+                    hover_rect = rect.adjusted(2, 2, -2, -2)
+                    hover_path = QPainterPath()
+                    hover_path.addRoundedRect(
+                        float(hover_rect.left()), float(hover_rect.top()),
+                        float(hover_rect.width()), float(hover_rect.height()),
+                        float(r), float(r),
+                    )
+                    p.fillPath(hover_path, QColor(0, 0, 0, 18))
+                # Subtle Chrome divider on the right of unselected tabs
+                divider_color = QColor(0, 0, 0, 38)
+                p.fillRect(
+                    rect.right(), rect.top() + 7,
+                    1, max(0, rect.height() - 14),
+                    divider_color,
+                )
+            p.restore()
             self._draw_indicator(layouts, opt, p)
-            # We use QCommonStyle rather than self.baseStyle() here because we don't want
-            # any sophisticated drawing.
-            QCommonStyle.drawControl(self, QStyle.ControlElement.CE_TabBarTabShape, opt, p, widget)
         elif element == QStyle.ControlElement.CE_TabBarTabLabel:
             if not opt.icon.isNull() and layouts.icon.isValid():
                 self._draw_icon(layouts, opt, p)
@@ -928,6 +1045,11 @@ class TabBarStyle(QProxyStyle):
                 log.misc.warning("Could not get layouts for tab!")
                 return QRect()
             return layouts.text
+        elif sr == QStyle.SubElement.SE_TabWidgetTabContents:
+            rect = self._base_style().subElementRect(sr, opt, widget)
+            if isinstance(widget, TabWidget) and widget.toolbar_visible():
+                rect.adjust(0, widget.toolbar.HEIGHT, 0, 0)
+            return rect
         elif sr in [QStyle.SubElement.SE_TabWidgetTabBar,
                     QStyle.SubElement.SE_TabBarScrollLeftButton]:
             # Handling SE_TabBarScrollLeftButton so the left scroll button is
@@ -965,6 +1087,9 @@ class TabBarStyle(QProxyStyle):
 
         text_rect.adjust(padding.left, padding.top, -padding.right,
                          -padding.bottom)
+        right_btn_size = getattr(opt, 'rightButtonSize', None)
+        if right_btn_size is not None and right_btn_size.isValid():
+            text_rect.adjust(0, 0, -(right_btn_size.width() + 4), 0)
 
         indicator_width = config.cache['tabs.indicator.width']
         if indicator_width == 0:
